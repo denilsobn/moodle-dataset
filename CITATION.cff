@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "Se usar este dataset, cite-o como abaixo."
+title: "Dataset de submissões VPL/Moodle (pseudonimizado)"
+abstract: >-
+  Histórico de submissões de exercícios de programação no VPL/Moodle entre 2020
+  e 2026, com disciplina, turma, questão, data, nota e ordem da tentativa.
+  Alunos e docentes aparecem como chaves pseudonimizadas estáveis, o que permite
+  acompanhar trajetórias sem identificar as pessoas.
+authors:
+  - family-names: "<SOBRENOME>"
+    given-names: "<NOME>"
+keywords:
+  - educational data mining
+  - learning analytics
+  - programação introdutória
+  - VPL
+  - Moodle
+license: CC-BY-4.0
+date-released: "2026-09-15"

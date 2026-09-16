@@ -1,0 +1,76 @@
+{
+  "nome": "Submissões VPL/Moodle — dataset pseudonimizado",
+  "versao_do_pipeline": 1,
+  "precisao_temporal": "segundo",
+  "estatisticas": {
+    "submissoes": 1420954,
+    "alunos": 1861,
+    "atividades": 10641,
+    "turmas": 164,
+    "professores": 21,
+    "anos": {
+      "2020": 38041,
+      "2021": 34571,
+      "2022": 25312,
+      "2023": 430601,
+      "2024": 284969,
+      "2025": 395910,
+      "2026": 211550
+    },
+    "sem_data": 0,
+    "texto_removido": 4,
+    "texto_a_revisar": 0
+  },
+  "tabelas": {
+    "submissoes/submissoes_<ano>.csv.gz": {
+      "grao": "uma linha por submissão",
+      "colunas": {
+        "id_submissao": "pseudônimo (SUB-…) da submissão",
+        "id_aluno": "pseudônimo (ALU-…) estável entre disciplinas e anos",
+        "id_atividade": "id real da questão no VPL (público)",
+        "id_turma": "chave da oferta; junta com dim_turma",
+        "id_avaliador": "pseudônimo (PRF-…) de quem corrigiu à mão; vazio se correção automática",
+        "data_envio": "ISO 8601 UTC",
+        "ano": "ano do envio, igual ao da partição",
+        "nota": "nota bruta atribuída pelo VPL; vazio = não avaliada",
+        "nota_normalizada": "nota / maior nota observada na questão, entre 0 e 1",
+        "tentativa": "ordem cronológica da submissão do aluno naquela questão (1 = primeira)"
+      }
+    },
+    "dim_turma.csv": {
+      "grao": "uma linha por oferta (disciplina + turma + semestre)"
+    },
+    "dim_disciplina.csv": {
+      "grao": "uma linha por disciplina"
+    },
+    "dim_atividade.csv": {
+      "grao": "uma linha por questão do VPL"
+    },
+    "dim_aluno.csv": {
+      "grao": "uma linha por aluno pseudonimizado"
+    },
+    "dim_professor.csv": {
+      "grao": "uma linha por docente pseudonimizado"
+    }
+  },
+  "removido_da_origem": [
+    "nome_do_aluno"
+  ],
+  "pseudonimizado": {
+    "metodo": "HMAC-SHA256 com chave secreta de 256 bits mantida fora do repositório",
+    "dominios": {
+      "aluno": {
+        "prefixo": "ALU",
+        "tamanho": 12
+      },
+      "professor": {
+        "prefixo": "PRF",
+        "tamanho": 12
+      },
+      "submissao": {
+        "prefixo": "SUB",
+        "tamanho": 16
+      }
+    }
+  }
+}

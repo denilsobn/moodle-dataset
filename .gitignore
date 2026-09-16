@@ -1,0 +1,45 @@
+# ==========================================================================
+# DADOS BRUTOS — NUNCA VERSIONAR
+# Contêm CPF e nome completo de alunos. Ficam apenas na máquina local.
+# ==========================================================================
+*.tsv
+*.csv
+!dados_publicos/**/*.csv
+# (o .exemplo traz so nomes ficticios, para mostrar o formato)
+!entrada/docentes.exemplo.csv
+*.zip
+*.sql
+*.dump
+
+# Saída antiga do script original (contém CPF em texto puro)
+dados_vpl_estruturados/
+
+# ==========================================================================
+# SEGREDO — chave de pseudonimização e tabelas de reidentificação
+# Se isto vazar, todo o dataset público deixa de ser anônimo.
+# ==========================================================================
+segredo/
+*.key
+
+# Entradas locais com dados pessoais (os .exemplo sao versionados, os reais nao).
+# redacoes_manuais.txt lista os nomes a esconder: publica-lo anularia a limpeza.
+entrada/docentes.csv
+entrada/redacoes_manuais.txt
+
+# ==========================================================================
+# Ambiente
+# ==========================================================================
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+.Python
+build/
+dist/
+*.egg-info/
+
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

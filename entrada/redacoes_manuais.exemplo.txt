@@ -1,0 +1,12 @@
+# Trechos removidos literalmente de todo texto público (enunciados, nomes de
+# curso), um por linha. Use para nomes próprios que a detecção automática não
+# pegou porque a pessoa não está no cadastro de alunos — por exemplo, um
+# docente citado no nome de um curso.
+#
+# A comparação ignora maiúsculas/minúsculas. Linhas começando com # são ignoradas.
+#
+# Depois de editar, rode de novo:
+#   python -m anonimizacao anonimizar
+#   python -m anonimizacao verificar
+#
+# Os candidatos aparecem em dados_publicos/revisao_texto.txt.
