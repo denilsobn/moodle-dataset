@@ -1,240 +1,283 @@
-# Dataset de submissões VPL — Moodle
+# Submissões de programação no VPL/Moodle (2020–2026) — dataset anônimo
 
-Histórico de submissões de exercícios de programação feitas no
-[VPL](https://vpl.dis.ulpgc.es/) dentro do Moodle, de 2020 a 2026. Cada linha é
-uma tentativa de um aluno em uma questão, com data e nota, o que permite
-estudar **como um aluno evolui ao longo das tentativas** de um mesmo exercício e
-ao longo das disciplinas.
+Todas as submissões feitas no [Virtual Programming Lab (VPL)](https://vpl.dis.ulpgc.es/)
+do Moodle de uma universidade pública brasileira entre junho de 2020 e agosto de
+2026: nota de cada envio, número da tentativa, turma, questão e o código-fonte
+enviado.
 
-O dataset publicado aqui é **pseudonimizado**: disciplina, turma, semestre,
-código e enunciado das questões são públicos; aluno e docente aparecem apenas
-como chaves opacas e estáveis.
+O repositório traz **o dataset inteiro**, em dois formatos com o mesmo conteúdo:
+
+- **`dataset/`** — formato [ProgSnap2](https://cssplice.org/progsnap2/), o padrão
+  da área para dados de submissões de programação: tabelas CSV e o código de
+  cada envio;
+- **`json/`** — as mesmas submissões em JSON, organizadas por ano e por turma
+  (lista de envios e árvore questão → estudante → tentativas).
+
+Os dados são **anônimos**: não há nome, CPF, e-mail nem identificador do Moodle,
+e nenhuma tabela ou chave permite voltar à pessoa.
+
+| | |
+| --- | ---: |
+| Submissões | 1.420.954 |
+| Pessoas | 1.861 |
+| Questões do VPL | 10.641 |
+| Turmas | 152 (+ 11 turmas pequenas agregadas) |
+| Arquivos de código | 1.946.325 |
+| Período | 28/06/2020 a 24/08/2026 |
+
+| Ano | Submissões | Pessoas | Questões | Arquivos de código |
+| --- | ---: | ---: | ---: | ---: |
+| 2020 | 38.041 | 218 | 234 | 52.370 |
+| 2021 | 34.571 | 336 | 186 | 61.162 |
+| 2022 | 25.312 | 61 | 134 | 28.095 |
+| 2023 | 430.601 | 703 | 2.396 | 550.240 |
+| 2024 | 284.969 | 684 | 2.020 | 331.604 |
+| 2025 | 395.910 | 853 | 3.567 | 645.766 |
+| 2026 | 211.550 | 768 | 2.801 | 277.088 |
 
 ---
 
-## O que é público e o que não é
+## Estrutura do repositório
 
-| Informação | No dataset público | Por quê |
+```
+dataset/                         formato ProgSnap2
+├── README.txt                   resumo e contato (exigido pelo ProgSnap2)
+├── DatasetMetadata.csv          propriedades do dataset
+├── MainTable.csv.gz             uma linha por submissão
+├── LinkTables/
+│   ├── Subject.csv              uma linha por pessoa
+│   ├── Problem.csv              uma linha por questão
+│   └── CourseSection.csv        uma linha por turma
+└── CodeStates/                  código enviado: 12 partes de até ~43 MB
+    ├── 2020_01.tar.zst          2020_01, 2021_01, 2022_01, 2023_01 a 03,
+    ├── …                        2024_01 a 02, 2025_01 a 03, 2026_01
+    └── 2026_01.tar.zst          todas extraem para <ano>/<id_submissao>/<arquivos>
+
+json/                            as mesmas submissões em JSON
+└── <ano>/
+    ├── jsonl/submissoes_<ano>.jsonl.gz          um envio por linha
+    ├── achatados/turma_<ano>_<turma>.json.gz    lista dos envios da turma
+    └── agregados/turma_<ano>_<turma>.json.gz    questão → estudante → tentativas
+```
+
+Tudo fica no GitHub, sem Git LFS: o GitHub recusa arquivos acima de 100 MB, então
+os arquivos grandes estão compactados (`.gz`, `.zst`) e o código de cada ano está
+dividido em partes. Tamanho total: cerca de 390 MB (tabelas 22 MB, JSON 65 MB,
+código 305 MB); nenhum arquivo passa de 45 MB.
+
+Os arquivos `.gz` abrem direto em Python e no pandas, sem descompactar. Para
+extrair o código:
+
+```bash
+cd dataset/CodeStates
+for f in *.tar.zst; do zstd -dc "$f" | tar -xf -; done
+```
+
+Cada envio aponta para a pasta do seu código: `CodeStateID` na `MainTable` e
+`link_codigo` no JSON (`2024/512345` → `dataset/CodeStates/2024/512345/`).
+
+---
+
+## Formato ProgSnap2 (`dataset/`)
+
+### `MainTable.csv.gz`
+
+Uma linha por submissão ao VPL (evento `Submit`), em ordem cronológica.
+
+| Coluna | Tipo | Descrição |
 | --- | --- | --- |
-| Ano e semestre | valor real | Informação de oferta, pública |
-| Código e nome da disciplina | valor real | Informação de oferta, pública |
-| Turma (01A, 02A…) | valor real | Informação de oferta, pública |
-| Código da questão no VPL | valor real | Permite rastrear a questão |
-| Enunciado/título da questão | valor real, higienizado | Conteúdo didático |
-| Data e hora do envio | valor real | Base da análise de evolução |
-| Nota | valor real | Base da análise de evolução |
-| **Aluno** | `ALU-…` | Chave estável; o nome e o CPF ficam fora do repositório |
-| **Docente** | `PRF-…` | Chave estável; o nome fica fora do repositório |
-| **Submissão** | `SUB-…` | Chave estável; o id original fica fora do repositório |
-| Nome civil do aluno | **removido** | Não entra em nenhuma forma |
-| CPF do aluno | **removido** | Não entra em nenhuma forma |
+| `EventID` | inteiro | Identificador da submissão: 1, 2, 3… na ordem cronológica |
+| `Order` | inteiro | Ordem cronológica global (igual a `EventID`) |
+| `SubjectID` | inteiro | Pessoa que enviou, numerada pela ordem da primeira submissão; é a mesma pessoa em todas as turmas e anos |
+| `ToolInstances` | texto | Sempre `VPL` |
+| `EventType` | texto | Sempre `Submit` |
+| `CodeStateID` | texto | Pasta do código: `<ano>/<EventID>` dentro de `CodeStates/` |
+| `ServerTimestamp` | data-hora | Momento do envio, horário local, sem fuso (`2024-03-12T14:03:27`) |
+| `ServerTimezone` | fuso | Sempre `-0300` (Fortaleza) |
+| `CourseSectionID` | texto | Turma; junta com `LinkTables/CourseSection.csv`. Vazio quando o curso foi apagado do Moodle (todas as submissões de 2020 a 2022) |
+| `ProblemID` | inteiro | Questão do VPL; junta com `LinkTables/Problem.csv` |
+| `Attempt` | inteiro | Número da tentativa da pessoa naquela questão (1 = primeira) |
+| `Score` | real 0–1 | Nota normalizada: `X-Grade` dividida pela maior nota registrada na questão. Vazio se a submissão não foi avaliada |
+| `X-Grade` | real | Nota original, na escala da questão (0–1, 0–10 ou 0–100). Vazio se não avaliada |
+| `X-ManualGrade` | booleano | `true` quando a nota foi dada por uma pessoa (docente ou monitor); `false` quando veio da correção automática ou não houve nota |
 
-As chaves são **estáveis**: o mesmo aluno recebe o mesmo `ALU-…` em todas as
-disciplinas e em todos os anos. É isso que permite responder "este aluno
-melhorou entre Fundamentos e Estrutura de Dados?" sem que se saiba quem ele é.
+### `LinkTables/`
 
-> **Atenção a quem gerou os dados brutos:** a coluna `matricula` da exportação
-> do Moodle não é a matrícula — é o **CPF** do aluno (confere nos dígitos
-> verificadores em 100% das linhas). Os arquivos `.tsv` originais e a pasta
-> `dados_vpl_estruturados/` contêm CPF e nome completo em texto puro e estão
-> bloqueados pelo `.gitignore`. Não publique nenhum dos dois.
+| Arquivo | Coluna | Descrição |
+| --- | --- | --- |
+| `Subject.csv` | `SubjectID` | Pessoa (mesmo número da `MainTable`) |
+| | `X-IsGrader` | `true` para as 21 pessoas que corrigiram submissões à mão (docentes e monitores, que também enviam código); filtre por ela para estudar só estudantes |
+| `Problem.csv` | `ProblemID` | Id da questão no VPL |
+| | `X-Title` | Título da questão, sem dados pessoais |
+| | `X-MaxGrade` | Maior nota registrada na questão (base do `Score`) |
+| `CourseSection.csv` | `CourseSectionID` | Turma. `OUTRAS` agrega as 11 turmas com menos de 5 pessoas |
+| | `X-CourseCode` | Código da disciplina (vazio em turmas antigas e espaços livres) |
+| | `X-CourseName` | Nome da disciplina ou do espaço (ex.: monitoria) |
+| | `X-Section` | Turma (01A, 02A…) |
+| | `X-Term` | Semestre (2023.1 a 2026.2); vazio em espaços sem oferta formal |
+
+### `CodeStates/`
+
+Formato *Directory* do ProgSnap2: uma pasta por submissão, com os arquivos
+enviados e o nome original. 1.387 submissões não têm arquivo (pasta vazia).
+Linguagens, por número de arquivos: C (40%), Java (30%), C++ (14%), Python (6%),
+SQL (4%) e outras.
 
 ---
 
-## Estrutura
+## JSON (`json/`)
 
+A organização do primeiro script que estruturou o relatório do Moodle, agora
+anônima. Para cada ano (ano da data do envio) há três visões dos mesmos envios:
+
+| Pasta | Arquivo | Conteúdo |
+| --- | --- | --- |
+| `jsonl/` | `submissoes_<ano>.jsonl.gz` | todos os envios do ano, um objeto JSON por linha, em ordem cronológica |
+| `achatados/` | `turma_<ano>_<turma>.json.gz` | lista (array) com os envios daquela turma |
+| `agregados/` | `turma_<ano>_<turma>.json.gz` | árvore da turma: questão → estudante → lista de tentativas |
+
+`<turma>` é o `CourseSectionID` (`QXD0001-05A-2024.1`, `LIVRE-FUP-IS-FUN`…),
+`OUTRAS` para as turmas pequenas agregadas e `SEM-TURMA` para 2020 a 2022.
+
+Cada envio, em `jsonl/` e `achatados/`:
+
+```json
+{
+  "id_submissao": 533525,
+  "id_aluno": 1033,
+  "turma": "QXD0001-05A-2024.1",
+  "curso": "FUNDAMENTOS DE PROGRAMAÇÃO",
+  "id_atividade": 15972,
+  "nome_atividade": "[ope] Repartindo prêmio da loteria",
+  "data_envio": "2024-03-09T17:02:39-03:00",
+  "tentativa": 19,
+  "nota": null,
+  "nota_normalizada": null,
+  "nota_manual": false,
+  "link_codigo": "dataset/CodeStates/2024/533525"
+}
 ```
-dados_publicos/
-├── submissoes/
-│   └── submissoes_<ano>.csv.gz   uma linha por submissão, particionado por ano
-├── dim_turma.csv                 uma linha por oferta (disciplina+turma+semestre)
-├── dim_disciplina.csv            uma linha por disciplina
-├── dim_atividade.csv             uma linha por questão do VPL
-├── dim_aluno.csv                 uma linha por aluno pseudonimizado
-├── dim_professor.csv             uma linha por docente pseudonimizado
-├── esquema.json                  descrição legível por máquina das colunas
-├── RESUMO.md                     estatísticas da geração
-└── revisao_texto.txt             o que a higienização removeu e o que ficou para revisão
-```
 
-### `submissoes_<ano>.csv.gz`
-
-| Coluna | Descrição |
+| Campo | Equivale na `MainTable` |
 | --- | --- |
-| `id_submissao` | Pseudônimo da submissão (`SUB-…`) |
-| `id_aluno` | Pseudônimo do aluno (`ALU-…`), estável entre disciplinas e anos |
-| `id_atividade` | Id real da questão no VPL — junta com `dim_atividade` |
-| `id_turma` | Chave da oferta — junta com `dim_turma` |
-| `id_avaliador` | Pseudônimo de quem corrigiu à mão; vazio quando o VPL corrigiu sozinho |
-| `data_envio` | ISO 8601 em UTC |
-| `ano` | Ano do envio (igual ao da partição) |
-| `nota` | Nota bruta do VPL; vazio = não avaliada |
-| `nota_normalizada` | `nota` dividida pela maior nota vista naquela questão (0 a 1) — as questões usam escalas diferentes (0–1, 0–10, 0–100) |
-| `tentativa` | Ordem cronológica da submissão do aluno naquela questão: 1 = primeira tentativa |
+| `id_submissao` | `EventID` |
+| `id_aluno` | `SubjectID` |
+| `turma` | `CourseSectionID` |
+| `curso` | `X-CourseName` da turma |
+| `id_atividade`, `nome_atividade` | `ProblemID`, `X-Title` |
+| `data_envio` | `ServerTimestamp` + `ServerTimezone` |
+| `tentativa` | `Attempt` |
+| `nota`, `nota_normalizada`, `nota_manual` | `X-Grade`, `Score`, `X-ManualGrade` |
+| `link_codigo` | pasta do `CodeStateID` |
 
-`tentativa` é o campo central para análise de evolução: comparar `nota` entre
-`tentativa = 1` e a última tentativa mostra o quanto o aluno avançou sozinho.
+Em `agregados/`, a chave de primeiro nível é `"<id_atividade> - <nome_atividade>"`,
+a de segundo nível é o `id_aluno` e o valor é a lista de tentativas:
+
+```json
+{
+  "17392 - Imprimindo Sufixos de uma Palavra": {
+    "130": [
+      {"id_submissao": 541922, "tentativa": 1, "data_envio": "2024-03-18T23:33:39-03:00",
+       "nota": 10.0, "nota_normalizada": 1.0, "nota_manual": false,
+       "link_codigo": "dataset/CodeStates/2024/541922"}
+    ]
+  }
+}
+```
 
 ---
 
-## Como reproduzir
+## De onde vem a nota
 
-Só precisa de Python 3.10+. Nenhuma dependência externa.
+O VPL guarda uma nota por submissão e registra quem a deu no campo `grader`: `0`
+quando a nota veio da correção automática por casos de teste, e o id do usuário
+quando alguém corrigiu pela interface (a nota manual substitui a automática no
+mesmo registro). Nos dados, a nota automática chega em mediana 5 segundos depois
+do envio; as notas manuais chegaram em mediana 6,5 dias depois.
 
-```bash
-python -m anonimizacao anonimizar
-```
+| Nota | Manual | Significado | Submissões |
+| --- | --- | --- | ---: |
+| preenchida | não | nota automática do VPL | 768.709 |
+| preenchida | sim | nota dada por docente/monitor | 4.965 |
+| vazia | não | não avaliada (salva sem executar os testes) | 647.280 |
 
-Isso lê `relatorio_com_notas.tsv` (que fica fora do Git) e escreve
-`dados_publicos/`. Na primeira execução, uma chave secreta de 256 bits é criada
-em `segredo/chave.key`.
+---
 
-Antes de publicar qualquer coisa:
+## Como os dados foram obtidos
 
-```bash
-python -m anonimizacao verificar
-```
+1. **Extração.** Do banco do Moodle foram exportadas a tabela
+   `mdl_vpl_submissions` (uma linha por envio: atividade, usuário, data, nota e
+   quem deu a nota) e o relatório `relatorio_com_notas`, que junta essa tabela
+   às de atividades (`mdl_vpl`), cursos (`mdl_course`) e usuários (`mdl_user`).
+   Os arquivos enviados foram exportados em um pacote por ano, com uma pasta
+   por submissão.
+2. **Estruturação.** O relatório virou o elo entre notas, pessoas e arquivos, e
+   foi organizado em JSON por ano e por turma.
+3. **Conferência.** Não há submissão repetida; cada submissão tem exatamente
+   uma pasta de código e vice-versa; atividade e usuário coincidem com a tabela
+   de origem. A conferência mostrou que o campo "matrícula" era o CPF e que as
+   datas estavam no horário local, não em UTC.
+4. **Anonimização**, descrita abaixo.
+5. **Formatação** em ProgSnap2 e JSON e **auditoria automática**: um programa
+   relê todas as tabelas e todos os arquivos de código procurando CPF, e-mail e
+   nome de qualquer pessoa do cadastro, e confere que cada pasta de código
+   corresponde a uma linha da `MainTable`.
 
-A auditoria abre todos os arquivos de `dados_publicos/` procurando CPF válido,
-nome do cadastro, e-mail e telefone, confere que as colunas de identificador só
-contêm pseudônimos, e pergunta ao Git se algum arquivo sensível foi rastreado
-por engano. Sai com código 1 se achar qualquer coisa — dá para usar em CI ou
-como hook de pre-commit (veja `scripts/pre-commit`).
+## Anonimização
 
-### Comandos
-
-| Comando | O que faz |
+| Dado da exportação | No dataset |
 | --- | --- |
-| `python -m anonimizacao anonimizar` | Gera `dados_publicos/` a partir do TSV bruto |
-| `python -m anonimizacao verificar` | Audita `dados_publicos/` antes de publicar |
-| `python -m anonimizacao reidentificar ALU-…` | Resolve um pseudônimo usando `segredo/` |
-| `python -m anonimizacao modelo-docentes` | Gera a planilha de cursos para informar os docentes |
+| Nome, CPF, e-mail | removidos |
+| Id de usuário e de submissão do Moodle | substituídos por inteiros sequenciais (`SubjectID`/`id_aluno`, `EventID`/`id_submissao`); a correspondência não é gravada |
+| Quem corrigiu cada submissão | removido; resta só a indicação de nota manual e de quem também corrigiu |
+| Turma com menos de 5 pessoas | agregada em `OUTRAS` |
+| Nome de pessoa no título da questão ou no nome do curso | removido (`[NOME REMOVIDO]`) |
+| Nome, matrícula, CPF e e-mail dentro do código-fonte | removidos (`[NOME REMOVIDO]`, `[MATRICULA REMOVIDA]`…) em 6.386 arquivos |
+| Arquivos binários enviados (.zip, .pdf, executáveis) | não publicados (1.615 arquivos) |
+| Disciplina, turma, semestre, questão, data, nota | mantidos |
 
-Use `--limite 50000` em `anonimizar` para um teste rápido.
+No código-fonte, a remoção pega nomes do cadastro escritos no texto (inclusive
+com "de", "da" e sufixos como Júnior), o conteúdo de linhas de autoria em
+comentários (`@author …`, `// Aluno: …`), números de matrícula e CPF. Arquivos
+sem dado pessoal estão exatamente como foram enviados.
 
-### Informando os docentes
+## Exemplos de uso
 
-A exportação do Moodle não traz o professor responsável por cada turma. Para
-que `dim_turma.id_professor` seja preenchido:
+```python
+import pandas as pd
 
-```bash
-python -m anonimizacao modelo-docentes      # gera entrada/docentes.exemplo.csv
+eventos = pd.read_csv("dataset/MainTable.csv.gz")
+pessoas = pd.read_csv("dataset/LinkTables/Subject.csv")
+
+estudantes = pessoas.loc[~pessoas["X-IsGrader"], "SubjectID"]
+eventos = eventos[eventos["SubjectID"].isin(estudantes)]
 ```
 
-Preencha a coluna `professor`, salve como `entrada/docentes.csv` (esse arquivo
-é ignorado pelo Git) e rode a anonimização de novo. Os nomes informados são
-pseudonimizados em `PRF-…` e passam a alimentar também a higienização de texto.
+```python
+import gzip, json
 
-Sem esse arquivo, `id_professor` fica vazio nas turmas, mas `id_avaliador`
-continua sendo preenchido nas submissões corrigidas manualmente, a partir do
-campo `grader` de `mdl_vpl_submissions.tsv`.
+with gzip.open("json/2024/agregados/turma_2024_QXD0010-01A-2024.1.json.gz", "rt", encoding="utf-8") as f:
+    arvore = json.load(f)
 
----
+envios = pd.read_json("json/2024/jsonl/submissoes_2024.jsonl.gz", lines=True)
+```
 
-## Método de anonimização
+- `Score`/`nota_normalizada` usam a maior nota **observada** na questão, não a
+  nota máxima configurada no VPL; use `X-Grade`/`nota` quando precisar da escala
+  original.
+- Ferramentas que exigem `MainTable.csv` sem compactação: `gunzip -k MainTable.csv.gz`.
 
-Os identificadores são transformados com **HMAC-SHA256** sob uma chave secreta
-de 256 bits, e o resultado é truncado (48 bits para pessoas, 64 bits para
-submissões; colisões são detectadas e abortam a geração).
+## Limitações
 
-A chave importa. A `matricula` é um CPF, e o espaço de CPFs válidos tem cerca de
-10¹⁰ elementos: um SHA-256 simples de CPF é quebrado por força bruta em minutos
-numa GPU comum, bastando testar todos os candidatos e comparar os hashes. Um
-"salt" publicado junto com os dados não resolveria nada. Com HMAC e uma chave
-que nunca entra no repositório, não há como gerar os candidatos.
+- As submissões de 2020 a 2022 perderam a turma: os cursos foram apagados do
+  Moodle antes da exportação.
+- O Moodle não exporta o papel de cada usuário (estudante, monitor, docente);
+  `X-IsGrader` só marca quem corrigiu à mão.
 
-É o que a LGPD (art. 13) e as diretrizes da ENISA chamam de pseudonimização com
-chave mantida separadamente. **Pseudonimizado não é o mesmo que anônimo:** com a
-chave e as tabelas de `segredo/`, a reidentificação é possível — e é justamente
-por isso que essa pasta fica fora do Git.
 
-### Texto livre
+## Licença e citação
 
-Enunciado de questão e nome de curso são texto digitado à mão e já carregaram
-nome de gente (havia um curso chamado `Lógica-Fortaleza <nome de docente>`).
-Antes de publicar, esses campos passam por três camadas:
-
-1. **Padrões**, sempre removidos: CPF, e-mail, telefone, sequências de 11 dígitos.
-2. **Nomes do cadastro**: pares de palavras adjacentes que coincidem com o nome
-   real de um aluno ou docente do próprio dataset. A comparação usa pares, e não
-   palavras soltas, para não destruir um enunciado por causa de um "Ana" ou
-   "Silva" isolado.
-3. **Revisão humana**: o que parece nome próprio mas não está no cadastro é
-   listado em `dados_publicos/revisao_texto.txt`. Para remover de vez, copie o
-   trecho para `entrada/redacoes_manuais.txt` e rode a anonimização de novo.
-   Esse arquivo **fica fora do Git** (o modelo versionado é
-   `redacoes_manuais.exemplo.txt`): ele lista justamente os nomes que a limpeza
-   precisa esconder, então publicá-lo anularia a limpeza.
-
-As chaves de turma (`id_turma`) são montadas **depois** dessa limpeza. Isso não
-é detalhe: como a chave de um curso sem oferta formal é um slug do próprio nome,
-montá-la antes republicaria no identificador o nome que a limpeza tinha
-removido do rótulo.
-
-Nomes de autores e algoritmos que devem permanecer (Fibonacci, Hanói, "Ana
-Fernanda Ascencio"…) estão em `PERMITIDOS_EM_TEXTO`, em
-[`anonimizacao/config.py`](anonimizacao/config.py).
-
----
-
-## Riscos residuais
-
-Nenhuma pseudonimização é perfeita. O que continua valendo neste dataset:
-
-- **Turmas pequenas.** Quem sabe que uma turma teve 3 alunos e conhece esses
-  alunos pode adivinhar quem é quem. `RESUMO.md` lista as turmas com menos de 5
-  alunos para você decidir se vale publicá-las.
-- **Docente identificável pela oferta.** Disciplina, turma e semestre são
-  públicos, e quem ministrou cada oferta costuma ser informação pública na
-  universidade. Nesse caso, o `PRF-…` daquela turma é dedutível. Manter isso é
-  uma escolha consciente: sem código, turma e semestre o dataset perde a
-  utilidade. Se for um problema, publique `dim_turma` sem `turma`/`semestre`.
-- **Horário de envio.** Timestamps completos permitem que alguém que saiba a
-  hora exata de um envio localize a linha. Para reduzir, mude `PRECISAO_DATA`
-  para `"hora"` ou `"dia"` em `anonimizacao/config.py` — ao custo da análise de
-  ritmo de estudo.
-- **Padrão de trajetória.** Um aluno com uma combinação rara de disciplinas e
-  semestres pode ser único no dataset mesmo sem nome.
-
----
-
-## A pasta `segredo/`
-
-Contém a chave e as tabelas que ligam cada pseudônimo à pessoa real. É o que
-permite responder internamente "quem é `ALU-8AC31FE4B380`?" quando há motivo
-legítimo para isso.
-
-Ela **não pode** ser publicada, enviada por e-mail, nem sincronizada em nuvem
-compartilhada. Se `segredo/` vazar junto com `dados_publicos/`, a anonimização
-deixa de existir.
-
-> Este projeto está dentro de uma pasta do OneDrive. Se o OneDrive estiver
-> sincronizando, `segredo/` e os `.tsv` brutos já estão na nuvem da Microsoft.
-> Considere mover a pasta `segredo/` e os brutos para um diretório local fora
-> da sincronização, ou excluí-los do OneDrive pelas configurações do cliente.
-
-Guarde um backup da chave fora do repositório: sem ela, os dados publicados
-continuam válidos, mas nenhuma reidentificação é mais possível e nenhuma
-exportação futura será compatível com a atual.
-
----
-
-## Histórico
-
-`script.py`, na raiz, é o script original que estruturava a exportação por ano e
-por curso. Ele continua no repositório como referência, mas **a saída dele
-(`dados_vpl_estruturados/`) não pode ser publicada**: ela repete o CPF do aluno
-em texto puro, tanto no campo `matricula` quanto dentro de `link_submissao`.
-Quem quiser aquela organização em árvore deve gerá-la a partir de
-`dados_publicos/`, não do TSV bruto.
-
----
-
-## Licença
-
-- Código (`anonimizacao/`, `scripts/`): [MIT](LICENSE).
-- Dados (`dados_publicos/`): [CC BY 4.0](dados_publicos/LICENSE), citando a
-  fonte.
-
-Ao usar este dataset, você se compromete a **não tentar reidentificar** os
-alunos e docentes, nem a combinar estes dados com outras bases com esse fim.
+- Dados (`dataset/` e `json/`): [CC BY 4.0](dataset/LICENSE). Ao usar, não tente
+  identificar as pessoas.
+- Código (`processamento/`): [MIT](LICENSE).
+- Como citar: veja [`CITATION.cff`](CITATION.cff).

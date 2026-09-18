@@ -1,19 +1,22 @@
 cff-version: 1.2.0
 message: "Se usar este dataset, cite-o como abaixo."
-title: "Dataset de submissões VPL/Moodle (pseudonimizado)"
+type: dataset
+title: "Submissões de programação no VPL/Moodle (2020–2026): dataset anônimo em ProgSnap2"
 abstract: >-
-  Histórico de submissões de exercícios de programação no VPL/Moodle entre 2020
-  e 2026, com disciplina, turma, questão, data, nota e ordem da tentativa.
-  Alunos e docentes aparecem como chaves pseudonimizadas estáveis, o que permite
-  acompanhar trajetórias sem identificar as pessoas.
+  1.420.954 submissões de 1.861 pessoas a 10.641 questões do Virtual
+  Programming Lab (VPL) do Moodle, de 2020 a 2026, com nota, número da
+  tentativa, turma, questão e código-fonte enviado. Formato ProgSnap2. Os dados
+  são anônimos: identificadores sequenciais sem correspondência gravada e
+  remoção de dados pessoais do texto e do código.
 authors:
-  - family-names: "<SOBRENOME>"
-    given-names: "<NOME>"
+  - family-names: "Bernardo Nunes da Silva"
+    given-names: "Denilso"
 keywords:
   - educational data mining
   - learning analytics
-  - programação introdutória
+  - programming education
+  - ProgSnap2
   - VPL
   - Moodle
 license: CC-BY-4.0
-date-released: "2026-09-15"
+date-released: "2026-09-18"

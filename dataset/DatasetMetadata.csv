@@ -1,0 +1,6 @@
+Property,Value
+Version,6
+IsEventOrderingConsistent,true
+EventOrderScope,Global
+EventOrderScopeColumns,
+CodeStateRepresentation,Directory

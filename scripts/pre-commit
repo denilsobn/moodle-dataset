@@ -1,16 +1,13 @@
 #!/bin/sh
-# Hook de pre-commit: recusa o commit se algum dado pessoal estiver a caminho.
+# Hook de pre-commit opcional: recusa o commit se a auditoria achar dado pessoal
+# nas tabelas de dataset/ ou arquivo bruto versionado.
 #
 # Instalar:
 #   cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
-#
-# No Windows, o Git para Windows executa este arquivo com o sh embutido.
 
-echo "[pre-commit] auditando dados_publicos/ ..."
-python -m anonimizacao verificar || {
+echo "[pre-commit] auditando dataset/ ..."
+(cd processamento && python -m anonimizacao verificar) || {
     echo
-    echo "[pre-commit] commit BLOQUEADO: a auditoria encontrou dado pessoal."
-    echo "[pre-commit] Corrija antes de continuar. Para pular (não recomendado):"
-    echo "[pre-commit]   git commit --no-verify"
+    echo "[pre-commit] commit BLOQUEADO: a auditoria encontrou problema."
     exit 1
 }

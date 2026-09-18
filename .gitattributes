@@ -1,5 +1,3 @@
-# Normaliza para LF no repositorio. O hook de pre-commit e um script sh: com
-# CRLF ele nao executa em Linux nem no CI.
 * text=auto eol=lf
 *.gz binary
 *.zip binary
