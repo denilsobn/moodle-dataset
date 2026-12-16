@@ -1,0 +1,28 @@
+{
+  "resultado": "sucesso",
+  "escopo": "Leitura integral da MainTable, metadados e três LinkTables pelo leitor externo; reprodução das estatísticas com pandas.",
+  "limite": "Não certifica conformidade integral com a especificação. Não testa leitura do código: o leitor usa CodeStates.csv, e este dataset usa representação Directory.",
+  "preparo": "Descompactar MainTable.csv.gz; preservar DatasetMetadata.csv e LinkTables/. Nenhum campo renomeado e nenhuma alteração no leitor.",
+  "ferramenta": {
+    "repositorio": "https://github.com/YangAzure/CSEDMDataChallenge",
+    "commit": "92c4735605e9b86af38c51402bded6fc14d6ec41",
+    "url": "https://raw.githubusercontent.com/YangAzure/CSEDMDataChallenge/92c4735605e9b86af38c51402bded6fc14d6ec41/ProgSnap2.py",
+    "sha256": "69500ceab097ca5f2822ce2632b33a5193afd570e08c532494a1f66e2769a1ce"
+  },
+  "versao_pandas": "2.2.3",
+  "versao_formato": "6",
+  "representacao_codigo": "Directory",
+  "total_eventos": 1420954,
+  "link_tables_linhas": {
+    "CourseSection.csv": 153,
+    "Problem.csv": 10641,
+    "Subject.csv": 1861
+  },
+  "estatisticas_reproduzidas": {
+    "total_pares": 188920,
+    "mediana": 4.0,
+    "terceiro_quartil": 9.0,
+    "percentual_pares_com_mais_de_uma_submissao": 77.16229091679018
+  },
+  "sha256_tabela_utf8": "900f77d596f0f7f01ad9674e5ef7114304ca14fdf09c729f8ce05eee7674d618"
+}

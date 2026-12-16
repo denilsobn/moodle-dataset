@@ -4,3 +4,4 @@ IsEventOrderingConsistent,true
 EventOrderScope,Global
 EventOrderScopeColumns,
 CodeStateRepresentation,Directory
+X-ScoreNormalization,configurada

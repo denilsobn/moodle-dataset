@@ -1,0 +1,23 @@
+{
+  "unidade": "par pessoa--questão observado",
+  "escopo": "Todos os eventos Submit; envios salvos e avaliados; todas as pessoas; sem deduplicação de código.",
+  "metodo_quartis": "Interpolação linear inclusiva, posição (n-1)*p nos valores ordenados (base zero).",
+  "total_linhas": 1420954,
+  "eventos_por_tipo": {
+    "Submit": 1420954
+  },
+  "total_submissoes": 1420954,
+  "total_pessoas": 1861,
+  "total_questoes": 10641,
+  "total_pares": 188920,
+  "pares_com_uma_submissao": 43145,
+  "pares_com_mais_de_uma_submissao": 145775,
+  "percentual_pares_com_mais_de_uma_submissao": 77.16229091679017,
+  "minimo": 1,
+  "primeiro_quartil": 2.0,
+  "mediana": 4.0,
+  "terceiro_quartil": 9.0,
+  "maximo": 705,
+  "media": 7.521458818547534,
+  "sha256_tabela_utf8": "900f77d596f0f7f01ad9674e5ef7114304ca14fdf09c729f8ce05eee7674d618"
+}

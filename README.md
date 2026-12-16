@@ -13,8 +13,10 @@ O repositório traz **o dataset inteiro**, em dois formatos com o mesmo conteúd
 - **`json/`** — as mesmas submissões em JSON, organizadas por ano e por turma
   (lista de envios e árvore questão → estudante → tentativas).
 
-Os dados são **anônimos**: não há nome, CPF, e-mail nem identificador do Moodle,
-e nenhuma tabela ou chave permite voltar à pessoa.
+Os identificadores de pessoa e submissão são substituídos por números
+sequenciais, sem publicar uma tabela de correspondência. O tratamento de
+identificadores em textos e código segue as regras e limitações descritas no
+[método de anonimização](processamento/ANONIMIZACAO.md).
 
 | | |
 | --- | ---: |
@@ -48,10 +50,10 @@ dataset/                         formato ProgSnap2
 │   ├── Subject.csv              uma linha por pessoa
 │   ├── Problem.csv              uma linha por questão
 │   └── CourseSection.csv        uma linha por turma
-└── CodeStates/                  código enviado: 12 partes de até ~43 MB
-    ├── 2020_01.tar.zst          2020_01, 2021_01, 2022_01, 2023_01 a 03,
-    ├── …                        2024_01 a 02, 2025_01 a 03, 2026_01
-    └── 2026_01.tar.zst          todas extraem para <ano>/<id_submissao>/<arquivos>
+└── CodeStates/                  código enviado em partes de até 45 MB
+    ├── 2020_01.tar.zst
+    ├── …
+    └── 2026_01.tar.zst          extraem para <ano>/<id_submissao>/<arquivos>
 
 json/                            as mesmas submissões em JSON
 └── <ano>/
@@ -60,10 +62,11 @@ json/                            as mesmas submissões em JSON
     └── agregados/turma_<ano>_<turma>.json.gz    questão → estudante → tentativas
 ```
 
-Tudo fica no GitHub, sem Git LFS: o GitHub recusa arquivos acima de 100 MB, então
-os arquivos grandes estão compactados (`.gz`, `.zst`) e o código de cada ano está
-dividido em partes. Tamanho total: cerca de 390 MB (tabelas 22 MB, JSON 65 MB,
-código 305 MB); nenhum arquivo passa de 45 MB.
+Esta distribuição é adaptada para o GitHub, sem Git LFS. As tabelas e os arquivos
+JSON estão compactados com gzip; o código-fonte está dividido em pacotes
+independentes `.tar.zst` de até 45 MB, sem redução das submissões.
+O arquivo `SHA256SUMS` contém os hashes dos arquivos para conferir a integridade
+do download (`sha256sum -c SHA256SUMS` na raiz).
 
 Os arquivos `.gz` abrem direto em Python e no pandas, sem descompactar. Para
 extrair o código:
@@ -97,8 +100,8 @@ Uma linha por submissão ao VPL (evento `Submit`), em ordem cronológica.
 | `CourseSectionID` | texto | Turma; junta com `LinkTables/CourseSection.csv`. Vazio quando o curso foi apagado do Moodle (todas as submissões de 2020 a 2022) |
 | `ProblemID` | inteiro | Questão do VPL; junta com `LinkTables/Problem.csv` |
 | `Attempt` | inteiro | Número da tentativa da pessoa naquela questão (1 = primeira) |
-| `Score` | real 0–1 | Nota normalizada: `X-Grade` dividida pela maior nota registrada na questão. Vazio se a submissão não foi avaliada |
-| `X-Grade` | real | Nota original, na escala da questão (0–1, 0–10 ou 0–100). Vazio se não avaliada |
+| `Score` | real 0–1 | `X-Grade / mdl_vpl.grade`, usando a máxima numérica positiva da atividade na exportação. Vazio sem nota, sem máxima disponível, em configuração não numérica ou se a nota ultrapassa a escala |
+| `X-Grade` | real | Nota original preservada, sem reescalonamento. Vazio se não avaliada |
 | `X-ManualGrade` | booleano | `true` quando a nota foi dada por uma pessoa (docente ou monitor); `false` quando veio da correção automática ou não houve nota |
 
 ### `LinkTables/`
@@ -106,10 +109,13 @@ Uma linha por submissão ao VPL (evento `Submit`), em ordem cronológica.
 | Arquivo | Coluna | Descrição |
 | --- | --- | --- |
 | `Subject.csv` | `SubjectID` | Pessoa (mesmo número da `MainTable`) |
-| | `X-IsGrader` | `true` para as 21 pessoas que corrigiram submissões à mão (docentes e monitores, que também enviam código); filtre por ela para estudar só estudantes |
+| | `X-IsGrader` | `true` para as 21 pessoas que corrigiram submissões à mão; indica atuação em correções, sem determinar o papel acadêmico |
 | `Problem.csv` | `ProblemID` | Id da questão no VPL |
 | | `X-Title` | Título da questão, sem dados pessoais |
-| | `X-MaxGrade` | Maior nota registrada na questão (base do `Score`) |
+| | `X-MaxGrade` | Máxima numérica positiva configurada em `mdl_vpl.grade`. Vazio se a atividade está ausente, sem avaliação ou usa escala não numérica |
+| | `X-ObservedMaxGrade` | Maior nota efetivamente registrada na questão; vazio se nenhuma submissão tem nota |
+| | `X-MaxGradeSource` | `configurada`, `atividade-ausente`, `sem-avaliacao` ou `escala-nao-numerica` |
+| | `X-ConfiguredGrade` | Valor bruto da configuração: positivo = máxima numérica; zero = sem avaliação; negativo = referência a escala; vazio = atividade ausente |
 | `CourseSection.csv` | `CourseSectionID` | Turma. `OUTRAS` agrega as 11 turmas com menos de 5 pessoas |
 | | `X-CourseCode` | Código da disciplina (vazio em turmas antigas e espaços livres) |
 | | `X-CourseName` | Nome da disciplina ou do espaço (ex.: monitoria) |
@@ -119,9 +125,20 @@ Uma linha por submissão ao VPL (evento `Submit`), em ordem cronológica.
 ### `CodeStates/`
 
 Formato *Directory* do ProgSnap2: uma pasta por submissão, com os arquivos
-enviados e o nome original. 1.387 submissões não têm arquivo (pasta vazia).
-Linguagens, por número de arquivos: C (40%), Java (30%), C++ (14%), Python (6%),
-SQL (4%) e outras.
+enviados e o nome original. As 1.420.954 pastas de submissão foram mantidas.
+Na origem, 1.387 estavam vazias; outras 324 ficaram vazias após a exclusão
+de arquivos binários, totalizando **1.711 submissões sem arquivo publicado**.
+Classificação por extensão dos 1.946.325 arquivos publicados: C (40,09%),
+Java (29,90%), C++ (13,73%), Python (6,09%), SQL (3,86%) e demais categorias
+(6,33%). Os percentuais são por **arquivo**, não por submissão, e incluem
+arquivos de apoio; a extensão é um indicador, não uma identificação pelo conteúdo.
+
+As demais categorias incluem cabeçalhos `.h` compartilhados por C/C++ (4,03%),
+arquivos sem extensão (0,78%), TypeScript (0,58%), Prolog (0,26%), Haskell
+(0,18%), Assembly (0,16%) e texto `.txt`/`.md` (0,12%), além de Go, JavaScript
+e outras extensões menos frequentes. Cabeçalhos não foram atribuídos
+arbitrariamente a C ou C++; extensões desconhecidas não são tratadas como
+linguagens confirmadas.
 
 ---
 
@@ -219,11 +236,14 @@ do envio; as notas manuais chegaram em mediana 6,5 dias depois.
    datas estavam no horário local, não em UTC.
 4. **Anonimização**, descrita abaixo.
 5. **Formatação** em ProgSnap2 e JSON e **auditoria automática**: um programa
-   relê todas as tabelas e todos os arquivos de código procurando CPF, e-mail e
-   nome de qualquer pessoa do cadastro, e confere que cada pasta de código
+   relê todas as tabelas e todos os arquivos de código verificando os padrões
+   de identificação e autoria tratados, e confere que cada pasta de código
    corresponde a uma linha da `MainTable`.
 
 ## Anonimização
+
+O código do processamento e suas instruções estão em
+[`processamento/`](processamento/README.md).
 
 | Dado da exportação | No dataset |
 | --- | --- |
@@ -232,14 +252,15 @@ do envio; as notas manuais chegaram em mediana 6,5 dias depois.
 | Quem corrigiu cada submissão | removido; resta só a indicação de nota manual e de quem também corrigiu |
 | Turma com menos de 5 pessoas | agregada em `OUTRAS` |
 | Nome de pessoa no título da questão ou no nome do curso | removido (`[NOME REMOVIDO]`) |
-| Nome, matrícula, CPF e e-mail dentro do código-fonte | removidos (`[NOME REMOVIDO]`, `[MATRICULA REMOVIDA]`…) em 6.386 arquivos |
+| Conteúdo de linhas de autoria, matrículas, CPFs e e-mails no código-fonte | substituídos por marcadores (`[NOME REMOVIDO]`, `[MATRICULA REMOVIDA]`…) |
 | Arquivos binários enviados (.zip, .pdf, executáveis) | não publicados (1.615 arquivos) |
 | Disciplina, turma, semestre, questão, data, nota | mantidos |
 
-No código-fonte, a remoção pega nomes do cadastro escritos no texto (inclusive
-com "de", "da" e sufixos como Júnior), o conteúdo de linhas de autoria em
-comentários (`@author …`, `// Aluno: …`), números de matrícula e CPF. Arquivos
-sem dado pessoal estão exatamente como foram enviados.
+No código-fonte, o conteúdo de linhas de autoria em comentários, como `@author`
+e `Aluno:`, matrículas, CPFs e e-mails é substituído por marcadores. Arquivos
+binários não são publicados. Arquivos textuais sem ocorrência dos padrões
+tratados são preservados byte a byte. As escolhas e limitações estão em
+[Método de anonimização](processamento/ANONIMIZACAO.md).
 
 ## Exemplos de uso
 
@@ -249,8 +270,8 @@ import pandas as pd
 eventos = pd.read_csv("dataset/MainTable.csv.gz")
 pessoas = pd.read_csv("dataset/LinkTables/Subject.csv")
 
-estudantes = pessoas.loc[~pessoas["X-IsGrader"], "SubjectID"]
-eventos = eventos[eventos["SubjectID"].isin(estudantes)]
+sem_correcao_manual = pessoas.loc[~pessoas["X-IsGrader"], "SubjectID"]
+eventos = eventos[eventos["SubjectID"].isin(sem_correcao_manual)]
 ```
 
 ```python
@@ -262,17 +283,54 @@ with gzip.open("json/2024/agregados/turma_2024_QXD0010-01A-2024.1.json.gz", "rt"
 envios = pd.read_json("json/2024/jsonl/submissoes_2024.jsonl.gz", lines=True)
 ```
 
-- `Score`/`nota_normalizada` usam a maior nota **observada** na questão, não a
-  nota máxima configurada no VPL; use `X-Grade`/`nota` quando precisar da escala
-  original.
+- `Score`/`nota_normalizada` usam a **máxima configurada na atividade**, obtida
+  pela ligação de `ProblemID` com `mdl_vpl.id`: nota dividida por `mdl_vpl.grade`
+  positivo, arredondada a quatro casas decimais.
+- Zero é uma nota válida. Configuração ausente, zero ou não numérica e notas
+  fora de `[0, máxima]` resultam em Score vazio, preservando a nota original
+  em `X-Grade`/`nota`.
+
+Detalhes, cobertura, exceções e fontes oficiais estão na
+[documentação da normalização](processamento/NORMALIZACAO_VPL.md).
+
 - Ferramentas que exigem `MainTable.csv` sem compactação: `gunzip -k MainTable.csv.gz`.
+
+## Análise descritiva e teste de leitura externa
+
+Nos 188.920 pares pessoa–questão observados, o número de submissões apresentou
+mediana de 4 e terceiro quartil de 9; 77,16% dos pares tiveram mais de um envio.
+A contagem inclui envios salvos e avaliados de todas as pessoas.
+
+A MainTable, os metadados e as três LinkTables foram carregados pelo leitor
+externo `ProgSnap2.py` do CSEDM Data Challenge, sem alterações na ferramenta,
+após descompactação da tabela principal. Esse teste abrange as tabelas e os
+metadados, sem certificar conformidade integral ou a leitura do código-fonte.
+
+Scripts, resultados e instruções estão em
+[Análise de submissões por pessoa e questão](analises/tentativas/README.md).
 
 ## Limitações
 
 - As submissões de 2020 a 2022 perderam a turma: os cursos foram apagados do
   Moodle antes da exportação.
-- O Moodle não exporta o papel de cada usuário (estudante, monitor, docente);
-  `X-IsGrader` só marca quem corrigiu à mão.
+- A função de cada usuário não pode ser determinada em todo o período, pois os
+  papéis registrados no Moodle variam conforme o contexto e não possuem
+  histórico completo nas fontes disponíveis. `X-IsGrader` só marca quem
+  corrigiu à mão.
+- Nomes fora dos formatos de autoria e grafias imprevistas podem escapar às
+  regras. As verificações cobrem os padrões implementados, sem garantir
+  ausência de toda informação identificadora.
+- **Cobertura das configurações de nota:** das 10.641 questões, 42 não foram
+  encontradas na exportação de atividades (2.178 submissões) e 43 estão
+  configuradas sem atribuição de nota (`grade=0`; 690 submissões). Essas
+  submissões permanecem no dataset, com Score vazio. Entre os registros dessas
+  85 questões, 1.118 possuem nota original, que foi preservada.
+- Quatro submissões têm nota acima da máxima configurada. A nota original foi
+  mantida, com Score vazio; os dados disponíveis não esclarecem a causa.
+- As máximas refletem a configuração na data da exportação. Não há histórico
+  para confirmar qual configuração valia no momento de cada envio.
+- Notas normalizadas não garantem equivalência de dificuldade ou de critérios
+  de avaliação entre questões.
 
 
 ## Licença e citação

@@ -1,6 +1,7 @@
 *.tsv
 *.csv
 !dataset/**/*.csv
+!analises/**/*.csv
 *.zip
 *.sql
 *.dump
@@ -11,13 +12,19 @@ segredo/
 submissoes_publicas/
 dados_publicos/
 entrada/
+!/processamento/entrada/
 *.key
 
 _para_apagar/
 
 scripts/
 
-processamento/
+/processamento/revisao_local/
+/processamento/entrada/*
+!/processamento/entrada/exportar_maximas_vpl.sql
+!/processamento/entrada/redacoes_manuais.exemplo.txt
+/tabelas/
+/dataset_progsnap2/
 
 *.parcial
 

@@ -1,0 +1,7 @@
+# Redacoes literais adicionais para titulos de questoes e nomes de cursos.
+# Um trecho por linha; linhas iniciadas por # sao ignoradas.
+# A comparacao ignora maiusculas/minusculas.
+# Salve a configuracao real como redacoes_manuais.txt, fora da distribuicao.
+# Execute dentro de processamento/:
+#   python -m anonimizacao tabelas
+#   python -m anonimizacao verificar
